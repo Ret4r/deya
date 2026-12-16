@@ -98,6 +98,21 @@
       opacity: 0.75;
     }
 
+    .deye-warning {
+      margin: -8px 0 14px;
+      padding: 8px 10px;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .deye-warning.hidden {
+      display: none;
+    }
+
     .status-pill.offline .status-dot {
       background: #ef4444;
     }
@@ -385,6 +400,8 @@
       </div>
     </div>
 
+    <div class="deye-warning hidden" id="deyeWarning" role="status"></div>
+
     <div class="main-grid">
       <div class="ring-wrap">
         <svg class="ring-svg" viewBox="0 0 120 120">
@@ -454,7 +471,7 @@
 
     <div class="provider-row">
       <span id="providerLabel">Житомир обленерго</span>
-      <span id="autoSyncLabel">Автооновлення 60с</span>
+      <span id="autoSyncLabel">Автооновлення 5 хв</span>
     </div>
 
     <div class="schedule-head">
@@ -471,7 +488,7 @@
 
   <script>
     const CIRCUMFERENCE = 2 * Math.PI * 50;
-    const POLL_INTERVAL_MS = 60 * 1000;
+    const POLL_INTERVAL_MS = 5 * 60 * 1000;
     let isLoading = false;
 
     function renderSchedule(sched = {}) {
@@ -517,6 +534,9 @@
         document.getElementById("deyeTime").textContent =
           d.warning ? "Помилка" : (d.deyeTime || "--:--");
         document.getElementById("deyeTime").title = d.warning || "";
+        const deyeWarning = document.getElementById("deyeWarning");
+        deyeWarning.textContent = d.warning || "";
+        deyeWarning.classList.toggle("hidden", !d.warning);
 
         const soc = Math.max(0, Math.min(100, Number(d.soc ?? 0)));
         document.getElementById("socValue").innerHTML = `${soc}<span>%</span>`;
@@ -527,7 +547,7 @@
         document.getElementById("gridVoltage").textContent =
           `${d.gridVoltageV ?? 0} В · ${d.gridFreqHz ?? "50,0"} Гц`;
         document.getElementById("gridSupply").textContent =
-          `Мережа ${d.gridPowerW ?? 0} Вт`;
+          `🔌 Мережа ${d.gridPowerW ?? 0} Вт`;
 
         document.getElementById("solarPower").textContent = `${d.solarPowerW ?? 0} Вт`;
         document.getElementById("solarDaily").textContent = `${d.solarDailyKwh ?? "0,0"} кВт·год`;
