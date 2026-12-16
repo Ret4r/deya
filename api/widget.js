@@ -72,7 +72,9 @@ function findMetric(dataList, keys) {
   for (const item of dataList) {
     const key = normalizeKey(item.key || item.name || item.title || item.code);
     if (normalizedKeys.some((normalizedKey) =>
-      key === normalizedKey || key.endsWith(normalizedKey)
+      key === normalizedKey ||
+      key.startsWith(normalizedKey) ||
+      key.endsWith(normalizedKey)
     )) {
       const match = String(item.value ?? "").match(/-?\d+(?:[.,]\d+)?/);
       if (match) return Number(match[0].replace(",", "."));
@@ -259,16 +261,27 @@ async function fetchDeyeTelemetry() {
           json?.data?.deviceDataList ||
           json?.deviceList ||
           json?.data?.deviceList ||
-          [];
-        const device = Array.isArray(deviceDataList)
-          ? deviceDataList.find((item) =>
-              String(item.deviceSn || item.sn || item.serialNumber || "").toUpperCase() ===
-              String(DEYE_DEVICE_SN).toUpperCase()
-            ) || deviceDataList[0] || {}
-          : {};
-        list = device.dataList || device.data || [];
-        collectionTime = device.collectionTime || device.collectTime || null;
-        deviceState = device.deviceState ?? device.connectStatus ?? null;
+          json?.dataList ||
+          (Array.isArray(json?.data) ? json.data : []);
+        if (
+          Array.isArray(deviceDataList) &&
+          deviceDataList.some((item) => item && (item.key || item.name) && "value" in item)
+        ) {
+          list = deviceDataList;
+        } else {
+          const device = Array.isArray(deviceDataList)
+            ? deviceDataList.find((item) =>
+                String(item.deviceSn || item.sn || item.serialNumber || "").toUpperCase() ===
+                String(DEYE_DEVICE_SN).toUpperCase()
+              ) || deviceDataList[0] || {}
+            : {};
+          const deviceMetrics = device.dataList || device.data;
+          list = Array.isArray(deviceMetrics)
+            ? deviceMetrics
+            : flattenDataObject(deviceMetrics || device);
+          if (!collectionTime) collectionTime = device.collectionTime || device.collectTime || null;
+          if (deviceState === null) deviceState = device.deviceState ?? device.connectStatus ?? null;
+        }
       }
     } else {
       if (res.status === 401) {
@@ -438,14 +451,19 @@ async function fetchDeyeTelemetry() {
     "grid_side_power",
     "grid_total_active_power",
     "active_power_grid",
+    "grid_active_power",
+    "grid_import_power",
+    "grid_input_power",
+    "power_grid",
     "gridpower",
     "grid_power_l1",
     "grid_power_l2",
     "grid_power_l3",
-    "grid_input_power",
     "wire_power",
+    "wirepower",
     "total_grid",
     "buy_power",
+    "meter_power",
   ]);
   const pvPowerRaw = findMetric(list, [
     "pv_power",
@@ -479,6 +497,8 @@ async function fetchDeyeTelemetry() {
   const invTempRaw = findMetric(list, [
     "inverter_temp",
     "inverter_temperature",
+    "temperature_inverter",
+    "temperature_of_inverter",
     "inverter_temperature_1",
     "inverter_temperature_2",
     "inverter_temp_1",
@@ -497,12 +517,13 @@ async function fetchDeyeTelemetry() {
     "radiator_temp",
     "dc_temp",
     "inv_temperature",
-    "temp",
     "inverter temperature",
   ]);
   const batTempRaw = findMetric(list, [
     "battery_temp",
     "battery_temperature",
+    "temperature_battery",
+    "temperature_of_battery",
     "battery_temperature_1",
     "battery_temperature_2",
     "battery_temp_1",
@@ -548,16 +569,25 @@ async function fetchDeyeTelemetry() {
     : 0;
 
   let gridOnline = gridVoltageV > 50;
+  if (Math.abs(gridPowerW) > 10) gridOnline = true;
   if (gridStatusRaw !== null) {
     const status = String(gridStatusRaw).toLowerCase();
-    gridOnline =
-      status === "1" ||
-      status === "true" ||
-      status === "online" ||
-      status === "connected" ||
-      status === "on";
+    if (["0", "false", "offline", "disconnected", "off"].includes(status)) {
+      gridOnline = false;
+    } else if (["1", "true", "online", "connected", "on"].includes(status)) {
+      gridOnline = true;
+    }
   }
-  if (!gridOnline) gridPowerW = 0;
+  const missingMetrics = [];
+  if (gridVoltageRaw === null && gridPowerRaw === null && gridStatusRaw === null) {
+    missingMetrics.push("дані мережі");
+  }
+  if (invTempRaw === null) missingMetrics.push("температура інвертора");
+  if (batTempRaw === null) missingMetrics.push("температура батареї");
+  const availableMetricNames = list
+    .map((item) => item.key || item.name || item.title || item.code)
+    .filter((name) => typeof name === "string")
+    .slice(0, 30);
 
   return {
     deyeTime: formatTimeFromTimestamp(collectionTime) || getKyivNowParts().hhmm,
@@ -577,6 +607,9 @@ async function fetchDeyeTelemetry() {
     },
     inverterTempC: Number.isFinite(inverterTempC) ? Math.round(inverterTempC) : null,
     batteryTempC: Number.isFinite(batteryTempC) ? Math.round(batteryTempC) : null,
+    warning: missingMetrics.length
+      ? `Deye не повернув: ${missingMetrics.join(", ")}. Поля у відповіді: ${availableMetricNames.join(", ") || "немає"}`
+      : null,
     deyeConnected: true,
   };
 }
@@ -769,7 +802,7 @@ export default async function handler(req, res) {
       batteryTempC: hasRealDeye && deyeLive.batteryTempC !== null ? deyeLive.batteryTempC : "--",
       schedule,
       mode: hasRealDeye ? "live" : "demo",
-      warning: deyeLive?.deyeError || null,
+      warning: deyeLive?.deyeError || deyeLive?.warning || null,
     };
 
     memoryCache.payload = payload;
