@@ -1,4 +1,6 @@
 // api/widget.js
+import { createHash } from "node:crypto";
+
 const DEYE_BASE_URL = process.env.DEYE_BASE_URL || "https://eu1-developer.deyecloud.com";
 const TIMEZONE = "Europe/Kyiv";
 const CACHE_TTL_MS = 60 * 1000;
@@ -62,9 +64,13 @@ function formatDurationUkrainian(totalMinutes) {
 
 function findMetric(dataList, keys) {
   if (!Array.isArray(dataList)) return null;
-  const normalizedKeys = keys.map((k) => k.toLowerCase());
+  const normalizeKey = (value) =>
+    String(value || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+  const normalizedKeys = keys.map(normalizeKey);
   for (const item of dataList) {
-    const key = String(item.key || item.name || item.title || item.code || "").toLowerCase();
+    const key = normalizeKey(item.key || item.name || item.title || item.code);
     if (normalizedKeys.includes(key)) {
       const num = Number(item.value);
       return Number.isFinite(num) ? num : item.value;
@@ -79,15 +85,29 @@ async function getDeyeToken() {
     return memoryCache.token;
   }
 
-  const { DEYE_APP_ID, DEYE_APP_SECRET, DEYE_EMAIL, DEYE_PASSWORD, DEYE_COMPANY_ID } = process.env;
-  if (!DEYE_APP_ID || !DEYE_APP_SECRET || !DEYE_EMAIL || !DEYE_PASSWORD) {
-    return null;
+  const DEYE_APP_ID = process.env.DEYE_APP_ID || process.env.DEYE_APP_KEY;
+  const DEYE_APP_SECRET = process.env.DEYE_APP_SECRET || process.env.DEYE_APP_SECRET_KEY;
+  const DEYE_EMAIL = process.env.DEYE_EMAIL || process.env.DEYE_USER_EMAIL;
+  const DEYE_PASSWORD = process.env.DEYE_PASSWORD || process.env.DEYE_USER_PASSWORD;
+  const DEYE_COMPANY_ID = process.env.DEYE_COMPANY_ID;
+  const missing = [
+    ["DEYE_APP_ID", DEYE_APP_ID],
+    ["DEYE_APP_SECRET", DEYE_APP_SECRET],
+    ["DEYE_EMAIL", DEYE_EMAIL],
+    ["DEYE_PASSWORD", DEYE_PASSWORD],
+  ].filter(([, value]) => !value).map(([name]) => name);
+  if (missing.length > 0) {
+    throw new Error(`Deye env missing: ${missing.join(", ")}`);
   }
+
+  const passwordHash = /^[a-f0-9]{64}$/i.test(DEYE_PASSWORD)
+    ? DEYE_PASSWORD.toLowerCase()
+    : createHash("sha256").update(DEYE_PASSWORD).digest("hex");
 
   const body = {
     appSecret: DEYE_APP_SECRET,
     email: DEYE_EMAIL,
-    password: DEYE_PASSWORD,
+    password: passwordHash,
   };
   if (DEYE_COMPANY_ID) {
     body.companyId = Number(DEYE_COMPANY_ID);
@@ -103,10 +123,14 @@ async function getDeyeToken() {
   );
 
   if (!res.ok) {
-    throw new Error(`Deye token HTTP ${res.status}`);
+    const text = await res.text();
+    throw new Error(`Deye token HTTP ${res.status}: ${text.slice(0, 300)}`);
   }
 
   const json = await res.json();
+  if (json?.success === false) {
+    throw new Error(`Deye token error: ${json?.msg || "authentication failed"}`);
+  }
   const accessToken = json?.accessToken || json?.data?.accessToken;
   const expiresInSec = Number(json?.expiresIn || json?.data?.expiresIn || 3600);
 
@@ -120,43 +144,186 @@ async function getDeyeToken() {
 }
 
 async function fetchDeyeTelemetry() {
-  const { DEYE_DEVICE_SN } = process.env;
+  const DEYE_DEVICE_SN = process.env.DEYE_DEVICE_SN || process.env.DEYE_SERIAL_NUMBER;
+  const DEYE_STATION_ID = process.env.DEYE_STATION_ID;
   const token = await getDeyeToken();
 
-  if (!token || !DEYE_DEVICE_SN) {
-    return null;
+  if (!token) {
+    throw new Error("Deye authentication failed");
   }
 
-  const res = await fetch(`${DEYE_BASE_URL}/v1.0/device/latest`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      deviceList: [DEYE_DEVICE_SN],
-    }),
-  });
+  let list = [];
+  let collectionTime = null;
+  let deviceState = null;
+  let latestError = null;
 
-  if (!res.ok) {
-    if (res.status === 401) {
-      memoryCache.token = null;
-      memoryCache.tokenExpiresAt = 0;
+  if (DEYE_DEVICE_SN) {
+    const res = await fetch(`${DEYE_BASE_URL}/v1.0/device/latest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ deviceList: [DEYE_DEVICE_SN] }),
+    });
+
+    if (res.ok) {
+      const json = await res.json();
+      if (json?.success === false) {
+        latestError = json?.msg || "device latest request failed";
+      } else {
+        const deviceDataList =
+          json?.deviceDataList ||
+          json?.data?.deviceDataList ||
+          json?.deviceList ||
+          json?.data?.deviceList ||
+          [];
+        const device = Array.isArray(deviceDataList)
+          ? deviceDataList.find((item) =>
+              String(item.deviceSn || item.sn || item.serialNumber || "").toUpperCase() ===
+              String(DEYE_DEVICE_SN).toUpperCase()
+            ) || deviceDataList[0] || {}
+          : {};
+        list = device.dataList || device.data || [];
+        collectionTime = device.collectionTime || device.collectTime || null;
+        deviceState = device.deviceState ?? device.connectStatus ?? null;
+      }
+    } else {
+      if (res.status === 401) {
+        memoryCache.token = null;
+        memoryCache.tokenExpiresAt = 0;
+      }
+      const text = await res.text();
+      latestError = `Deye latest HTTP ${res.status}: ${text.slice(0, 300)}`;
     }
-    throw new Error(`Deye latest HTTP ${res.status}`);
   }
 
-  const json = await res.json();
-  const device = json?.deviceList?.[0] || json?.data?.deviceList?.[0] || json?.data || {};
-  const list = device.dataList || device.data || [];
+  if ((!Array.isArray(list) || list.length === 0) && DEYE_STATION_ID) {
+    const latestStationRes = await fetch(`${DEYE_BASE_URL}/v1.0/station/latest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ stationId: Number(DEYE_STATION_ID) || DEYE_STATION_ID }),
+    });
 
-  const socRaw = findMetric(list, ["soc", "battery_soc", "bms_soc", "remaining_capacity"]);
+    if (latestStationRes.ok) {
+      const latestStationJson = await latestStationRes.json();
+      const stationData =
+        latestStationJson?.data ||
+        latestStationJson?.station ||
+        latestStationJson;
+      list = Object.entries(stationData)
+        .filter(([, value]) => typeof value === "number" || typeof value === "string")
+        .map(([key, value]) => ({ key, value }));
+      collectionTime =
+        stationData.lastUpdateTime ||
+        stationData.collectionTime ||
+        stationData.collectTime ||
+        null;
+      deviceState = stationData.connectionStatus ?? stationData.deviceState ?? null;
+    }
+  }
+
+  if (!Array.isArray(list) || list.length === 0) {
+    const stationRes = await fetch(`${DEYE_BASE_URL}/v1.0/station/list`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ page: 1, size: 20 }),
+    });
+
+    if (!stationRes.ok) {
+      throw new Error(
+        latestError ||
+        (!DEYE_DEVICE_SN
+          ? "Deye env missing: DEYE_DEVICE_SN"
+          : `Deye station/list HTTP ${stationRes.status}`)
+      );
+    }
+
+    const stationJson = await stationRes.json();
+    const stations =
+      stationJson?.stationList ||
+      stationJson?.data?.stationList ||
+      stationJson?.data ||
+      [];
+    if (!Array.isArray(stations) || stations.length === 0) {
+      throw new Error(
+        latestError ||
+        (!DEYE_DEVICE_SN
+          ? "Deye env missing: DEYE_DEVICE_SN"
+          : "Deye returned no stations or device telemetry")
+      );
+    }
+
+    const station =
+      stations.find((item) =>
+        String(item.deviceSn || item.sn || "").toUpperCase() ===
+        String(DEYE_DEVICE_SN || "").toUpperCase()
+      ) || stations[0];
+    const stationId = station.id || station.stationId;
+
+    if (stationId) {
+      const latestStationRes = await fetch(`${DEYE_BASE_URL}/v1.0/station/latest`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ stationId }),
+      });
+
+      if (latestStationRes.ok) {
+        const latestStationJson = await latestStationRes.json();
+        const stationData =
+          latestStationJson?.data ||
+          latestStationJson?.station ||
+          latestStationJson;
+        list = Object.entries(stationData)
+          .filter(([key, value]) => typeof value === "number" || typeof value === "string")
+          .map(([key, value]) => ({ key, value }));
+        collectionTime =
+          stationData.lastUpdateTime ||
+          stationData.collectionTime ||
+          stationData.collectTime ||
+          null;
+        deviceState = stationData.connectionStatus ?? stationData.deviceState ?? null;
+      }
+    }
+  }
+
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error(
+      latestError ||
+      (!DEYE_DEVICE_SN
+        ? "Deye env missing: DEYE_DEVICE_SN"
+        : `Deye returned no telemetry for device ${DEYE_DEVICE_SN}`)
+    );
+  }
+
+  const socRaw = findMetric(list, [
+    "soc",
+    "battery_soc",
+    "bms_soc",
+    "remaining_capacity",
+    "battery capacity",
+    "battery_soc",
+    "batterySoc",
+  ]);
   const housePowerRaw = findMetric(list, [
     "load_power",
     "total_load_power",
     "loadpower",
     "ups_power",
     "home_load_power",
+    "total_consumption_power",
+    "consumption_power",
+    "load power",
+    "consumptionPower",
   ]);
   const gridVoltageRaw = findMetric(list, [
     "grid_voltage",
@@ -165,6 +332,8 @@ async function fetchDeyeTelemetry() {
     "grid_v",
     "v_grid",
     "grid_voltage_l1",
+    "grid_voltage1",
+    "grid voltage",
   ]);
   const gridFreqRaw = findMetric(list, [
     "grid_frequency",
@@ -172,24 +341,36 @@ async function fetchDeyeTelemetry() {
     "freq_grid",
     "grid_hz",
     "grid_freq",
+    "grid frequency",
   ]);
   const pvPowerRaw = findMetric(list, [
     "pv_power",
     "total_pv_power",
     "dc_input_power",
     "solar_power",
+    "total_solar_power",
+    "generationPower",
+    "generation_power",
+    "pv total",
   ]);
   const dailyPvRaw = findMetric(list, [
     "daily_pv",
     "day_pv_energy",
     "daily_energy_pv",
     "daily_production",
+    "daily_production_power",
+    "generationValue",
+    "generation_value",
+    "daily pv",
+    "today yield",
   ]);
   const batPowerRaw = findMetric(list, [
     "battery_power",
     "batt_power",
     "charge_discharge_power",
     "battery_output_power",
+    "battery power",
+    "batteryPower",
   ]);
   const invTempRaw = findMetric(list, [
     "inverter_temp",
@@ -197,11 +378,13 @@ async function fetchDeyeTelemetry() {
     "radiator_temp",
     "dc_temp",
     "temp",
+    "inverter temperature",
   ]);
   const batTempRaw = findMetric(list, [
     "battery_temp",
     "bms_temp",
     "batt_temp",
+    "battery temperature",
   ]);
 
   const gridVoltageV = Number.isFinite(Number(gridVoltageRaw)) ? Math.round(Number(gridVoltageRaw)) : 0;
@@ -211,10 +394,15 @@ async function fetchDeyeTelemetry() {
     ? Math.max(0, Math.min(100, Math.round(Number(socRaw))))
     : 0;
 
-  const gridOnline = gridVoltageV > 50 || (Number(device.connectStatus) === 1 && gridVoltageV > 50);
+  const gridOnline =
+    gridVoltageV > 50 ||
+    deviceState === 1 ||
+    deviceState === true ||
+    String(deviceState).toLowerCase() === "1" ||
+    String(deviceState).toLowerCase() === "online";
 
   return {
-    deyeTime: formatTimeFromTimestamp(device.collectionTime) || getKyivNowParts().hhmm,
+    deyeTime: formatTimeFromTimestamp(collectionTime) || getKyivNowParts().hhmm,
     gridOnline,
     soc,
     housePowerW,
@@ -380,18 +568,18 @@ export default async function handler(req, res) {
       updatedAt: kyivNow.hhmm,
       date: kyivNow.dateStr,
       deyeTime: hasRealDeye ? deyeLive.deyeTime : kyivNow.hhmm,
-      gridOnline: hasRealDeye ? deyeLive.gridOnline : true,
-      soc: hasRealDeye ? deyeLive.soc : 99,
-      housePowerW: hasRealDeye ? deyeLive.housePowerW : 420,
-      gridVoltageV: hasRealDeye ? deyeLive.gridVoltageV : 221,
-      gridFreqHz: hasRealDeye ? deyeLive.gridFreqHz : "50,0",
+      gridOnline: hasRealDeye ? deyeLive.gridOnline : false,
+      soc: hasRealDeye ? deyeLive.soc : 0,
+      housePowerW: hasRealDeye ? deyeLive.housePowerW : 0,
+      gridVoltageV: hasRealDeye ? deyeLive.gridVoltageV : 0,
+      gridFreqHz: hasRealDeye ? deyeLive.gridFreqHz : "0,0",
       solarPowerW: hasRealDeye ? deyeLive.solarPowerW : 0,
       solarDailyKwh: hasRealDeye ? deyeLive.solarDailyKwh : "0,0",
       battery: hasRealDeye
         ? deyeLive.battery
-        : { state: "charge", powerW: 477 },
-      inverterTempC: hasRealDeye && deyeLive.inverterTempC !== null ? deyeLive.inverterTempC : 36,
-      batteryTempC: hasRealDeye && deyeLive.batteryTempC !== null ? deyeLive.batteryTempC : 10,
+        : { state: "charge", powerW: 0 },
+      inverterTempC: hasRealDeye && deyeLive.inverterTempC !== null ? deyeLive.inverterTempC : "--",
+      batteryTempC: hasRealDeye && deyeLive.batteryTempC !== null ? deyeLive.batteryTempC : "--",
       schedule,
       mode: hasRealDeye ? "live" : "demo",
       warning: deyeLive?.deyeError || null,
@@ -409,7 +597,7 @@ export default async function handler(req, res) {
     const fallback = memoryCache.payload || {
       updatedAt: kyivNow.hhmm,
       deyeTime: kyivNow.hhmm,
-      gridOnline: true,
+      gridOnline: false,
       soc: 0,
       housePowerW: 0,
       gridVoltageV: 0,
