@@ -545,9 +545,9 @@
 
         document.getElementById("housePower").textContent = `${d.housePowerW ?? 0} Вт`;
         document.getElementById("gridVoltage").textContent =
-          `${d.gridVoltageV ?? 0} В · ${d.gridFreqHz ?? "50,0"} Гц`;
+          `${d.gridVoltageV ?? "—"} В · ${d.gridFreqHz ?? "—"} Гц`;
         document.getElementById("gridSupply").textContent =
-          `🔌 Мережа ${d.gridPowerW ?? 0} Вт`;
+          `🔌 Мережа ${d.gridPowerW ?? "—"} Вт`;
 
         document.getElementById("solarPower").textContent = `${d.solarPowerW ?? 0} Вт`;
         document.getElementById("solarDaily").textContent = `${d.solarDailyKwh ?? "0,0"} кВт·год`;
