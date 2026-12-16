@@ -15,8 +15,6 @@
       --amber-soft: rgba(245, 176, 39, 0.16);
       --ok: #29b674;
       --ok-soft: rgba(41, 182, 116, 0.16);
-      --alert: #ef4444;
-      --alert-soft: rgba(239, 68, 68, 0.18);
       --track-gray: #2b3852;
     }
 
@@ -75,7 +73,7 @@
     }
 
     .status-pill.offline {
-      background: var(--alert-soft);
+      background: rgba(239, 68, 68, 0.18);
       color: #fca5a5;
     }
 
@@ -87,30 +85,7 @@
     }
 
     .status-pill.offline .status-dot {
-      background: var(--alert);
-    }
-
-    .alert-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 700;
-      background: var(--alert-soft);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      animation: pulseAlert 2s infinite;
-    }
-
-    .alert-pill.hidden {
-      display: none;
-    }
-
-    @keyframes pulseAlert {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.25); }
-      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+      background: #ef4444;
     }
 
     .meta-right {
@@ -385,10 +360,6 @@
           <span class="status-dot"></span>
           <span id="gridText">Світло є</span>
         </div>
-        <div class="alert-pill hidden" id="alertPill">
-          <span>⚠️</span>
-          <span id="alertText">Коростенська ТГ: ТРИВОГА</span>
-        </div>
       </div>
 
       <div class="meta-right">
@@ -518,20 +489,13 @@
       try {
         const url = force ? `/api/widget?refresh=1&t=${Date.now()}` : `/api/widget?t=${Date.now()}`;
         const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`Widget API returned HTTP ${res.status}`);
+
         const d = await res.json();
 
         const pill = document.getElementById("gridPill");
         pill.classList.toggle("offline", !d.gridOnline);
         document.getElementById("gridText").textContent = d.gridOnline ? "Світло є" : "Світла немає";
-
-        const alertPill = document.getElementById("alertPill");
-        if (d.alert?.active) {
-          alertPill.classList.remove("hidden");
-          document.getElementById("alertText").textContent =
-            d.alert.label || "Коростенська ТГ: ТРИВОГА";
-        } else {
-          alertPill.classList.add("hidden");
-        }
 
         document.getElementById("updatedAt").textContent = d.updatedAt || "--:--";
         document.getElementById("deyeTime").textContent = d.deyeTime || "--:--";
