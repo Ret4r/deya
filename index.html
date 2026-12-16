@@ -43,7 +43,7 @@
       background: linear-gradient(145deg, rgba(20, 31, 49, 0.98), rgba(11, 18, 31, 0.99) 72%);
       border: 1px solid var(--card-border);
       border-radius: 22px;
-      padding: 15px;
+      padding: 10px;
       box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42), 0 0 30px rgba(89, 216, 198, 0.04);
     }
 
@@ -64,7 +64,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 8px;
     }
 
     .badges {
@@ -72,36 +72,6 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-
-    .brand-icon {
-      width: 32px;
-      height: 32px;
-      display: grid;
-      place-items: center;
-      border: 1px solid rgba(89, 216, 198, 0.2);
-      border-radius: 10px;
-      background: linear-gradient(145deg, rgba(89, 216, 198, 0.16), rgba(89, 216, 198, 0.04));
-      color: var(--cyan);
-      font-size: 18px;
-    }
-
-    .brand-title {
-      font-size: 10px;
-      font-weight: 750;
-      letter-spacing: 0.09em;
-    }
-
-    .brand-subtitle {
-      margin-top: 2px;
-      color: var(--text-muted);
-      font-size: 11px;
     }
 
     .status-pill {
@@ -216,8 +186,8 @@
     .main-grid {
       display: grid;
       gap: 8px;
-      margin-bottom: 11px;
-      padding: 10px;
+      margin-bottom: 6px;
+      padding: 7px;
       border: 1px solid rgba(117, 173, 190, 0.1);
       border-radius: 17px;
       background: linear-gradient(135deg, rgba(6, 13, 24, 0.42), rgba(17, 29, 46, 0.52));
@@ -383,14 +353,8 @@
       font-weight: 700;
     }
 
-    .divider {
-      height: 1px;
-      background: rgba(117, 173, 190, 0.12);
-      margin: 0 0 10px;
-    }
-
     .schedule-panel {
-      padding: 11px;
+      padding: 8px;
       border: 1px solid rgba(117, 173, 190, 0.12);
       border-radius: 15px;
       background: linear-gradient(145deg, rgba(16, 24, 39, 0.78), rgba(9, 15, 27, 0.9));
@@ -402,7 +366,7 @@
       align-items: center;
       font-size: 11px;
       color: var(--text-muted);
-      margin-bottom: 8px;
+      margin-bottom: 5px;
     }
 
     #providerLabel {
@@ -424,7 +388,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 9px;
+      margin-bottom: 6px;
       font-size: 12px;
       font-weight: 600;
     }
@@ -523,26 +487,6 @@
         min-width: 0;
         flex-wrap: nowrap;
         gap: 5px;
-      }
-
-      .brand {
-        gap: 4px;
-      }
-
-      .brand-icon {
-        width: 23px;
-        height: 23px;
-        border-radius: 7px;
-        font-size: 13px;
-      }
-
-      .brand-title {
-        font-size: 8px;
-        letter-spacing: 0.04em;
-      }
-
-      .brand-subtitle {
-        display: none;
       }
 
       .status-pill {
@@ -667,10 +611,6 @@
         font-size: 11px;
       }
 
-      .divider {
-        display: none;
-      }
-
       .schedule-panel {
         padding: 3px;
         border-radius: 10px;
@@ -793,13 +733,6 @@
   <main class="widget">
     <div class="top-bar">
       <div class="badges">
-        <div class="brand">
-          <span class="brand-icon" aria-hidden="true">⚡</span>
-          <div>
-            <div class="brand-title">DEYE</div>
-            <div class="brand-subtitle">Лугини · Deye Cloud</div>
-          </div>
-        </div>
         <div class="status-pill" id="gridPill">
           <span class="grid-icon" id="gridIcon" aria-hidden="true">🔌</span>
           <span id="gridText">Світло є</span>
@@ -890,8 +823,6 @@
         </div>
       </div>
     </div>
-
-    <div class="divider"></div>
 
     <section class="schedule-panel" aria-label="Графік відключень">
       <div class="provider-row">
