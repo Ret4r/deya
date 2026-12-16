@@ -418,19 +418,28 @@
         </svg>
         <div class="ring-center">
           <div class="soc-val" id="socValue">--<span>%</span></div>
-          <div class="soc-sub">заряджено</div>
+          <div class="soc-sub">Заряджено</div>
         </div>
       </div>
 
       <div class="rows">
         <div class="metric-row">
-          <div class="icon-box">🏠</div>
+          <div class="icon-box" aria-hidden="true">🏠</div>
           <div>
-            <div class="metric-title">Будинок • Мережа</div>
+            <div class="metric-title">Споживання будинку</div>
             <div class="metric-value">
               <span id="housePower">0 Вт</span>
-              <span class="metric-sub" id="gridVoltage">0 В · 50,0 Гц</span>
-              <span class="metric-sub" id="gridSupply">Мережа 0 Вт</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-row">
+          <div class="icon-box" aria-hidden="true">⚡</div>
+          <div>
+            <div class="metric-title">Мережа</div>
+            <div class="metric-value">
+              <span id="gridSupply">— Вт</span>
+              <span class="metric-sub" id="gridVoltage">— В · — Гц</span>
             </div>
           </div>
         </div>
@@ -438,7 +447,7 @@
         <div class="metric-row">
           <div class="icon-box">☀️</div>
           <div>
-            <div class="metric-title">Панелі</div>
+            <div class="metric-title">Генерація</div>
             <div class="metric-value">
               <span id="solarPower">0 Вт</span>
               <span class="metric-sub" id="solarDaily">0,0 кВт·год</span>
@@ -457,11 +466,11 @@
 
       <div class="temps">
         <div class="temp-item">
-          <div class="label">інвертор</div>
+          <div class="label">Інвертор</div>
           <div class="val" id="invTemp">--°C</div>
         </div>
         <div class="temp-item">
-          <div class="label">батарея</div>
+          <div class="label">Батарея</div>
           <div class="val" id="batTemp">--°C</div>
         </div>
       </div>
@@ -470,7 +479,7 @@
     <div class="divider"></div>
 
     <div class="provider-row">
-      <span id="providerLabel">Житомир обленерго</span>
+      <span id="providerLabel">Лугини</span>
       <span id="autoSyncLabel">Автооновлення 5 хв</span>
     </div>
 
@@ -547,7 +556,7 @@
         document.getElementById("gridVoltage").textContent =
           `${d.gridVoltageV ?? "—"} В · ${d.gridFreqHz ?? "—"} Гц`;
         document.getElementById("gridSupply").textContent =
-          `🔌 Мережа ${d.gridPowerW ?? "—"} Вт`;
+          `${d.gridPowerW ?? "—"} Вт`;
 
         document.getElementById("solarPower").textContent = `${d.solarPowerW ?? 0} Вт`;
         document.getElementById("solarDaily").textContent = `${d.solarDailyKwh ?? "0,0"} кВт·год`;
