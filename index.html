@@ -498,7 +498,9 @@
         document.getElementById("gridText").textContent = d.gridOnline ? "Світло є" : "Світла немає";
 
         document.getElementById("updatedAt").textContent = d.updatedAt || "--:--";
-        document.getElementById("deyeTime").textContent = d.deyeTime || "--:--";
+        document.getElementById("deyeTime").textContent =
+          d.warning ? "Помилка" : (d.deyeTime || "--:--");
+        document.getElementById("deyeTime").title = d.warning || "";
 
         const soc = Math.max(0, Math.min(100, Number(d.soc ?? 0)));
         document.getElementById("socValue").innerHTML = `${soc}<span>%</span>`;
