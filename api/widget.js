@@ -240,6 +240,7 @@ async function fetchDeyeTelemetry() {
   let collectionTime = null;
   let deviceState = null;
   let latestError = null;
+  let deviceTelemetryFound = false;
 
   if (DEYE_DEVICE_SN) {
     const res = await fetch(`${DEYE_BASE_URL}/v1.0/device/latest`, {
@@ -268,6 +269,7 @@ async function fetchDeyeTelemetry() {
           deviceDataList.some((item) => item && (item.key || item.name) && "value" in item)
         ) {
           list = deviceDataList;
+          deviceTelemetryFound = list.length > 0;
         } else {
           const device = Array.isArray(deviceDataList)
             ? deviceDataList.find((item) =>
@@ -279,6 +281,7 @@ async function fetchDeyeTelemetry() {
           list = Array.isArray(deviceMetrics)
             ? deviceMetrics
             : flattenDataObject(deviceMetrics || device);
+          deviceTelemetryFound = list.length > 0;
           if (!collectionTime) collectionTime = device.collectionTime || device.collectTime || null;
           if (deviceState === null) deviceState = device.deviceState ?? device.connectStatus ?? null;
         }
@@ -291,6 +294,12 @@ async function fetchDeyeTelemetry() {
       const text = await res.text();
       latestError = `Deye latest HTTP ${res.status}: ${text.slice(0, 300)}`;
     }
+  }
+
+  if ((!Array.isArray(list) || list.length === 0) && !latestError) {
+    latestError = DEYE_DEVICE_SN
+      ? `Deye device/latest не повернув телеметрію для серійного номера ${DEYE_DEVICE_SN}`
+      : "DEYE_DEVICE_SN не задано: запит device/latest не може отримати температури";
   }
 
   if ((!Array.isArray(list) || list.length === 0) && DEYE_STATION_ID) {
@@ -547,29 +556,29 @@ async function fetchDeyeTelemetry() {
     "ac_input_status",
   ]);
 
-  let gridVoltageValue = Number(gridVoltageRaw);
+  let gridVoltageValue = gridVoltageRaw === null ? NaN : Number(gridVoltageRaw);
   if (Number.isFinite(gridVoltageValue) && gridVoltageValue > 500) gridVoltageValue /= 10;
   const gridVoltageV = Number.isFinite(gridVoltageValue) ? Math.round(gridVoltageValue) : 0;
-  let gridFreqValue = Number(gridFreqRaw);
+  let gridFreqValue = gridFreqRaw === null ? NaN : Number(gridFreqRaw);
   if (Number.isFinite(gridFreqValue) && gridFreqValue > 100) gridFreqValue /= 10;
   const gridFreqHz = Number.isFinite(gridFreqValue)
     ? gridFreqValue.toFixed(1).replace(".", ",")
     : "50,0";
-  let gridPowerW = Number(gridPowerRaw);
+  let gridPowerW = gridPowerRaw === null ? NaN : Number(gridPowerRaw);
   if (Number.isFinite(gridPowerW) && Math.abs(gridPowerW) > 100000) gridPowerW /= 10;
-  gridPowerW = Number.isFinite(gridPowerW) ? Math.round(gridPowerW) : 0;
+  gridPowerW = Number.isFinite(gridPowerW) ? Math.round(gridPowerW) : null;
   const housePowerW = Number.isFinite(Number(housePowerRaw)) ? Math.round(Number(housePowerRaw)) : 0;
   const batPowerW = Number.isFinite(Number(batPowerRaw)) ? Math.round(Number(batPowerRaw)) : 0;
-  let inverterTempC = Number(invTempRaw);
+  let inverterTempC = invTempRaw === null ? NaN : Number(invTempRaw);
   if (Number.isFinite(inverterTempC) && Math.abs(inverterTempC) > 150) inverterTempC /= 10;
-  let batteryTempC = Number(batTempRaw);
+  let batteryTempC = batTempRaw === null ? NaN : Number(batTempRaw);
   if (Number.isFinite(batteryTempC) && Math.abs(batteryTempC) > 150) batteryTempC /= 10;
   const soc = Number.isFinite(Number(socRaw))
     ? Math.max(0, Math.min(100, Math.round(Number(socRaw))))
     : 0;
 
   let gridOnline = gridVoltageV > 50;
-  if (Math.abs(gridPowerW) > 10) gridOnline = true;
+  if (Number.isFinite(gridPowerW) && Math.abs(gridPowerW) > 10) gridOnline = true;
   if (gridStatusRaw !== null) {
     const status = String(gridStatusRaw).toLowerCase();
     if (["0", "false", "offline", "disconnected", "off"].includes(status)) {
@@ -584,6 +593,12 @@ async function fetchDeyeTelemetry() {
   }
   if (invTempRaw === null) missingMetrics.push("температура інвертора");
   if (batTempRaw === null) missingMetrics.push("температура батареї");
+  const deviceDataWarning =
+    !deviceTelemetryFound && missingMetrics.some((metric) => metric.includes("температура"))
+      ? DEYE_DEVICE_SN
+        ? `device/latest не повернув дані для серійного номера ${DEYE_DEVICE_SN}`
+        : "для температур потрібна змінна DEYE_DEVICE_SN"
+      : null;
   const availableMetricNames = list
     .map((item) => item.key || item.name || item.title || item.code)
     .filter((name) => typeof name === "string")
@@ -594,9 +609,9 @@ async function fetchDeyeTelemetry() {
     gridOnline,
     soc,
     housePowerW,
-    gridVoltageV,
+    gridVoltageV: Number.isFinite(gridVoltageValue) ? gridVoltageV : null,
     gridPowerW,
-    gridFreqHz,
+    gridFreqHz: Number.isFinite(gridFreqValue) ? gridFreqHz : null,
     solarPowerW: Number.isFinite(Number(pvPowerRaw)) ? Math.round(Number(pvPowerRaw)) : 0,
     solarDailyKwh: Number.isFinite(Number(dailyPvRaw))
       ? Number(dailyPvRaw).toFixed(1).replace(".", ",")
@@ -608,7 +623,12 @@ async function fetchDeyeTelemetry() {
     inverterTempC: Number.isFinite(inverterTempC) ? Math.round(inverterTempC) : null,
     batteryTempC: Number.isFinite(batteryTempC) ? Math.round(batteryTempC) : null,
     warning: missingMetrics.length
-      ? `Deye не повернув: ${missingMetrics.join(", ")}. Поля у відповіді: ${availableMetricNames.join(", ") || "немає"}`
+      ? [
+          `Deye не повернув: ${missingMetrics.join(", ")}`,
+          latestError,
+          deviceDataWarning,
+          `Поля у відповіді: ${availableMetricNames.join(", ") || "немає"}`,
+        ].filter(Boolean).join(". ")
       : null,
     deyeConnected: true,
   };
