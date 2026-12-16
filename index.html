@@ -84,6 +84,20 @@
       background: var(--ok);
     }
 
+    .grid-icon {
+      width: 18px;
+      height: 18px;
+      display: inline-grid;
+      place-items: center;
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .status-pill.offline .grid-icon {
+      filter: grayscale(1);
+      opacity: 0.75;
+    }
+
     .status-pill.offline .status-dot {
       background: #ef4444;
     }
@@ -357,7 +371,7 @@
     <div class="top-bar">
       <div class="badges">
         <div class="status-pill" id="gridPill">
-          <span class="status-dot"></span>
+          <span class="grid-icon" id="gridIcon" aria-hidden="true">🔌</span>
           <span id="gridText">Світло є</span>
         </div>
       </div>
@@ -399,6 +413,7 @@
             <div class="metric-value">
               <span id="housePower">0 Вт</span>
               <span class="metric-sub" id="gridVoltage">0 В · 50,0 Гц</span>
+              <span class="metric-sub" id="gridSupply">Мережа 0 Вт</span>
             </div>
           </div>
         </div>
@@ -496,6 +511,7 @@
         const pill = document.getElementById("gridPill");
         pill.classList.toggle("offline", !d.gridOnline);
         document.getElementById("gridText").textContent = d.gridOnline ? "Світло є" : "Світла немає";
+        document.getElementById("gridIcon").textContent = d.gridOnline ? "🔌" : "⭕";
 
         document.getElementById("updatedAt").textContent = d.updatedAt || "--:--";
         document.getElementById("deyeTime").textContent =
@@ -510,6 +526,8 @@
         document.getElementById("housePower").textContent = `${d.housePowerW ?? 0} Вт`;
         document.getElementById("gridVoltage").textContent =
           `${d.gridVoltageV ?? 0} В · ${d.gridFreqHz ?? "50,0"} Гц`;
+        document.getElementById("gridSupply").textContent =
+          `Мережа ${d.gridPowerW ?? 0} Вт`;
 
         document.getElementById("solarPower").textContent = `${d.solarPowerW ?? 0} Вт`;
         document.getElementById("solarDaily").textContent = `${d.solarDailyKwh ?? "0,0"} кВт·год`;
