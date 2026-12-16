@@ -420,11 +420,32 @@ async function fetchDeyeTelemetry() {
   ]);
   const gridFreqRaw = findMetric(list, [
     "grid_frequency",
+    "grid_frequency_hz",
+    "ac_frequency",
+    "ac_freq_r",
+    "grid_freq_r",
+    "frequency",
     "ac_freq",
     "freq_grid",
     "grid_hz",
     "grid_freq",
     "grid frequency",
+  ]);
+  const gridPowerRaw = findMetric(list, [
+    "grid_power",
+    "total_grid_power",
+    "grid_side_total_active_power",
+    "grid_side_power",
+    "grid_total_active_power",
+    "active_power_grid",
+    "gridpower",
+    "grid_power_l1",
+    "grid_power_l2",
+    "grid_power_l3",
+    "grid_input_power",
+    "wire_power",
+    "total_grid",
+    "buy_power",
   ]);
   const pvPowerRaw = findMetric(list, [
     "pv_power",
@@ -458,14 +479,23 @@ async function fetchDeyeTelemetry() {
   const invTempRaw = findMetric(list, [
     "inverter_temp",
     "inverter_temperature",
+    "inverter_temperature_1",
+    "inverter_temperature_2",
+    "inverter_temp_1",
+    "inverter_inner_temperature",
+    "inner_temperature",
     "internal_temperature",
     "internal_temp",
     "radiator_temperature",
+    "radiator_temp_1",
+    "heatsink_temperature",
+    "heatsink_temp",
+    "heat_sink_temperature",
+    "heat_sink_temp",
+    "machine_temperature",
     "ac_temp",
     "radiator_temp",
     "dc_temp",
-    "heat_sink_temperature",
-    "heatsink_temperature",
     "inv_temperature",
     "temp",
     "inverter temperature",
@@ -473,7 +503,12 @@ async function fetchDeyeTelemetry() {
   const batTempRaw = findMetric(list, [
     "battery_temp",
     "battery_temperature",
+    "battery_temperature_1",
+    "battery_temperature_2",
+    "battery_temp_1",
+    "battery_temp_2",
     "bms_temperature",
+    "bms_temperature_1",
     "bms_temp",
     "batt_temp",
     "battery temperature",
@@ -484,14 +519,30 @@ async function fetchDeyeTelemetry() {
     "grid_connection_status",
     "grid_state",
     "grid_online",
+    "grid_connected",
+    "grid_connection",
     "grid_on",
     "on_grid",
     "ac_input_status",
   ]);
 
-  const gridVoltageV = Number.isFinite(Number(gridVoltageRaw)) ? Math.round(Number(gridVoltageRaw)) : 0;
+  let gridVoltageValue = Number(gridVoltageRaw);
+  if (Number.isFinite(gridVoltageValue) && gridVoltageValue > 500) gridVoltageValue /= 10;
+  const gridVoltageV = Number.isFinite(gridVoltageValue) ? Math.round(gridVoltageValue) : 0;
+  let gridFreqValue = Number(gridFreqRaw);
+  if (Number.isFinite(gridFreqValue) && gridFreqValue > 100) gridFreqValue /= 10;
+  const gridFreqHz = Number.isFinite(gridFreqValue)
+    ? gridFreqValue.toFixed(1).replace(".", ",")
+    : "50,0";
+  let gridPowerW = Number(gridPowerRaw);
+  if (Number.isFinite(gridPowerW) && Math.abs(gridPowerW) > 100000) gridPowerW /= 10;
+  gridPowerW = Number.isFinite(gridPowerW) ? Math.round(gridPowerW) : 0;
   const housePowerW = Number.isFinite(Number(housePowerRaw)) ? Math.round(Number(housePowerRaw)) : 0;
   const batPowerW = Number.isFinite(Number(batPowerRaw)) ? Math.round(Number(batPowerRaw)) : 0;
+  let inverterTempC = Number(invTempRaw);
+  if (Number.isFinite(inverterTempC) && Math.abs(inverterTempC) > 150) inverterTempC /= 10;
+  let batteryTempC = Number(batTempRaw);
+  if (Number.isFinite(batteryTempC) && Math.abs(batteryTempC) > 150) batteryTempC /= 10;
   const soc = Number.isFinite(Number(socRaw))
     ? Math.max(0, Math.min(100, Math.round(Number(socRaw))))
     : 0;
@@ -506,6 +557,7 @@ async function fetchDeyeTelemetry() {
       status === "connected" ||
       status === "on";
   }
+  if (!gridOnline) gridPowerW = 0;
 
   return {
     deyeTime: formatTimeFromTimestamp(collectionTime) || getKyivNowParts().hhmm,
@@ -513,9 +565,8 @@ async function fetchDeyeTelemetry() {
     soc,
     housePowerW,
     gridVoltageV,
-    gridFreqHz: Number.isFinite(Number(gridFreqRaw))
-      ? Number(gridFreqRaw).toFixed(1).replace(".", ",")
-      : "50,0",
+    gridPowerW,
+    gridFreqHz,
     solarPowerW: Number.isFinite(Number(pvPowerRaw)) ? Math.round(Number(pvPowerRaw)) : 0,
     solarDailyKwh: Number.isFinite(Number(dailyPvRaw))
       ? Number(dailyPvRaw).toFixed(1).replace(".", ",")
@@ -524,8 +575,8 @@ async function fetchDeyeTelemetry() {
       state: batPowerW < 0 ? "discharge" : "charge",
       powerW: Math.abs(batPowerW),
     },
-    inverterTempC: Number.isFinite(Number(invTempRaw)) ? Math.round(Number(invTempRaw)) : null,
-    batteryTempC: Number.isFinite(Number(batTempRaw)) ? Math.round(Number(batTempRaw)) : null,
+    inverterTempC: Number.isFinite(inverterTempC) ? Math.round(inverterTempC) : null,
+    batteryTempC: Number.isFinite(batteryTempC) ? Math.round(batteryTempC) : null,
     deyeConnected: true,
   };
 }
@@ -707,6 +758,7 @@ export default async function handler(req, res) {
       soc: hasRealDeye ? deyeLive.soc : 0,
       housePowerW: hasRealDeye ? deyeLive.housePowerW : 0,
       gridVoltageV: hasRealDeye ? deyeLive.gridVoltageV : 0,
+      gridPowerW: hasRealDeye ? deyeLive.gridPowerW : 0,
       gridFreqHz: hasRealDeye ? deyeLive.gridFreqHz : "0,0",
       solarPowerW: hasRealDeye ? deyeLive.solarPowerW : 0,
       solarDailyKwh: hasRealDeye ? deyeLive.solarDailyKwh : "0,0",
@@ -736,6 +788,7 @@ export default async function handler(req, res) {
       soc: 0,
       housePowerW: 0,
       gridVoltageV: 0,
+      gridPowerW: 0,
       gridFreqHz: "50,0",
       solarPowerW: 0,
       solarDailyKwh: "0,0",
