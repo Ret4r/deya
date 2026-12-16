@@ -44,53 +44,26 @@ function extractIntervals(html, queue) {
   const row = findQueueRow(html, queue);
   if (!row) return [];
 
-  const cells = [...row.matchAll(/<td\b[^>]*style\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/td>/gi)];
-  const states = [];
+  const cells = [...row.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)].slice(-48);
+  if (cells.length !== 48) return [];
 
-  for (const cell of cells) {
-    const style = cell[1].toLowerCase();
-    const background = style.match(/background\s*:\s*([^;\s]+)/);
-    if (!background) continue;
-    const color = background[1].replace(/["']/g, "");
-    if (color === "#ffffff" || color === "#fff" || color === "white") continue;
-
-    states.push({ index: states.length, outage: true });
-  }
-
-  if (states.length !== 48) {
-    const correctedStates = [];
-    for (let index = 0; index < 48; index++) {
-      correctedStates[index] = false;
-    }
-    for (const cell of cells) {
-      const style = cell[1].toLowerCase();
-      const background = style.match(/background\s*:\s*([^;\s]+)/);
-      if (!background) continue;
-      const color = background[1].replace(/["']/g, "");
-      if (color !== "#ffffff" && color !== "#fff" && color !== "white") {
-        const position = cells.indexOf(cell);
-        const scheduleIndex = position;
-        if (scheduleIndex >= 0 && scheduleIndex < 48) correctedStates[scheduleIndex] = true;
-      }
-    }
-
-    const intervals = [];
-    let start = null;
-    for (let index = 0; index <= 48; index++) {
-      if (index < 48 && correctedStates[index] && start === null) start = index;
-      if (index === 48 || (!correctedStates[index] && start !== null)) {
-        intervals.push([timeFromHalfHour(start), timeFromHalfHour(index)]);
-        start = null;
-      }
-    }
-    return intervals;
-  }
+  const outageStates = cells.map((cell) => {
+    const attributes = cell[1];
+    const styleAttribute = attributes.match(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const style = styleAttribute?.[1] || styleAttribute?.[2] || styleAttribute?.[3] || "";
+    const background = style.match(/(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/i);
+    const bgcolor = attributes.match(/\bbgcolor\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const color = (background?.[1] || bgcolor?.[1] || bgcolor?.[2] || bgcolor?.[3] || "")
+      .trim()
+      .toLowerCase();
+    return color !== "" && !["#fff", "#ffffff", "white", "rgb(255,255,255)"].includes(color);
+  });
 
   const intervals = [];
   let start = null;
   for (let index = 0; index <= 48; index++) {
-    if (index < 48 && states[index]?.outage && start === null) start = index;
-    if (index === 48 || (index < 48 && !states[index]?.outage && start !== null)) {
+    if (index < 48 && outageStates[index] && start === null) start = index;
+    if (index === 48 || (index < 48 && !outageStates[index] && start !== null)) {
       intervals.push([timeFromHalfHour(start), timeFromHalfHour(index)]);
       start = null;
     }
