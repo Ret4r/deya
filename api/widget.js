@@ -766,7 +766,7 @@ async function buildZhytomyrSchedule(kyivNow, baseUrl) {
   const ticks = Array.from(tickSet).slice(0, 6);
 
   return {
-    provider: "Житомир обленерго",
+    provider: "Лугини",
     queue,
     isOffNow,
     statusText,
