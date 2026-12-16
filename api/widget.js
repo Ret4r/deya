@@ -71,12 +71,94 @@ function findMetric(dataList, keys) {
   const normalizedKeys = keys.map(normalizeKey);
   for (const item of dataList) {
     const key = normalizeKey(item.key || item.name || item.title || item.code);
-    if (normalizedKeys.includes(key)) {
-      const num = Number(item.value);
-      return Number.isFinite(num) ? num : item.value;
+    if (normalizedKeys.some((normalizedKey) =>
+      key === normalizedKey || key.endsWith(normalizedKey)
+    )) {
+      const match = String(item.value ?? "").match(/-?\d+(?:[.,]\d+)?/);
+      if (match) return Number(match[0].replace(",", "."));
+      return item.value;
     }
   }
   return null;
+}
+
+function flattenDataObject(value, prefix = "", result = []) {
+  if (!value || typeof value !== "object") return result;
+  for (const [key, child] of Object.entries(value)) {
+    const fullKey = prefix ? `${prefix}_${key}` : key;
+    if (child && typeof child === "object" && !Array.isArray(child)) {
+      flattenDataObject(child, fullKey, result);
+    } else if (Array.isArray(child)) {
+      for (const entry of child) {
+        if (entry && typeof entry === "object") {
+          flattenDataObject(entry, fullKey, result);
+        }
+      }
+    } else if (typeof child === "number" || typeof child === "string") {
+      result.push({ key: fullKey, value: child });
+    }
+  }
+  return result;
+}
+
+function formatScheduleTime(value) {
+  if (typeof value === "number") {
+    const ms = value > 1e12 ? value : value * 1000;
+    return getKyivNowParts(new Date(ms)).hhmm;
+  }
+
+  const text = String(value || "").trim();
+  const clock = text.match(/(?:^|[T\s])(\d{1,2}):(\d{2})(?:[:\d]*)?/);
+  if (clock) {
+    return `${clock[1].padStart(2, "0")}:${clock[2].padStart(2, "0")}`;
+  }
+
+  const simple = text.match(/^(\d{1,2}):(\d{2})$/);
+  return simple ? `${simple[1].padStart(2, "0")}:${simple[2].padStart(2, "0")}` : null;
+}
+
+function parseScheduleIntervals(data, queue) {
+  if (!data) return null;
+
+  const candidates = [
+    data?.groups?.[queue]?.offIntervals,
+    data?.groups?.[queue]?.intervals,
+    data?.groups?.[queue]?.outages,
+    data?.groups?.[queue]?.schedule,
+    data?.groups?.[queue],
+    data?.[queue]?.offIntervals,
+    data?.[queue]?.intervals,
+    data?.[queue]?.outages,
+    data?.[queue]?.schedule,
+    data?.[queue],
+    data?.offIntervals,
+    data?.intervals,
+    data?.outages,
+  ];
+  const raw = candidates.find((item) => Array.isArray(item) && item.length > 0);
+  if (!raw) return null;
+
+  const intervals = raw.map((item) => {
+    if (Array.isArray(item) && item.length >= 2) {
+      return [formatScheduleTime(item[0]), formatScheduleTime(item[1])];
+    }
+    if (typeof item === "string") {
+      const parts = item.split(/[-–—]/).map((part) => formatScheduleTime(part));
+      if (parts.length >= 2) return parts;
+    }
+    if (item && typeof item === "object") {
+      const start = formatScheduleTime(
+        item.start ?? item.startTime ?? item.start_time ?? item.from ?? item.begin
+      );
+      const end = formatScheduleTime(
+        item.end ?? item.endTime ?? item.end_time ?? item.to ?? item.finish
+      );
+      return [start, end];
+    }
+    return [null, null];
+  }).filter(([start, end]) => start && end);
+
+  return intervals.length > 0 ? intervals : null;
 }
 
 async function getDeyeToken() {
@@ -214,9 +296,7 @@ async function fetchDeyeTelemetry() {
         latestStationJson?.data ||
         latestStationJson?.station ||
         latestStationJson;
-      list = Object.entries(stationData)
-        .filter(([, value]) => typeof value === "number" || typeof value === "string")
-        .map(([key, value]) => ({ key, value }));
+      list = flattenDataObject(stationData);
       collectionTime =
         stationData.lastUpdateTime ||
         stationData.collectionTime ||
@@ -283,9 +363,7 @@ async function fetchDeyeTelemetry() {
           latestStationJson?.data ||
           latestStationJson?.station ||
           latestStationJson;
-        list = Object.entries(stationData)
-          .filter(([key, value]) => typeof value === "number" || typeof value === "string")
-          .map(([key, value]) => ({ key, value }));
+        list = flattenDataObject(stationData);
         collectionTime =
           stationData.lastUpdateTime ||
           stationData.collectionTime ||
@@ -327,13 +405,18 @@ async function fetchDeyeTelemetry() {
   ]);
   const gridVoltageRaw = findMetric(list, [
     "grid_voltage",
+    "grid_voltage_a",
+    "grid_voltage_b",
+    "grid_voltage_c",
     "ac_input_voltage",
+    "ac_input_voltage_l1",
     "u_grid",
     "grid_v",
     "v_grid",
     "grid_voltage_l1",
     "grid_voltage1",
     "grid voltage",
+    "grid_voltage_r",
   ]);
   const gridFreqRaw = findMetric(list, [
     "grid_frequency",
@@ -374,17 +457,36 @@ async function fetchDeyeTelemetry() {
   ]);
   const invTempRaw = findMetric(list, [
     "inverter_temp",
+    "inverter_temperature",
+    "internal_temperature",
+    "internal_temp",
+    "radiator_temperature",
     "ac_temp",
     "radiator_temp",
     "dc_temp",
+    "heat_sink_temperature",
+    "heatsink_temperature",
+    "inv_temperature",
     "temp",
     "inverter temperature",
   ]);
   const batTempRaw = findMetric(list, [
     "battery_temp",
+    "battery_temperature",
+    "bms_temperature",
     "bms_temp",
     "batt_temp",
     "battery temperature",
+    "battery_temp_a",
+  ]);
+  const gridStatusRaw = findMetric(list, [
+    "grid_status",
+    "grid_connection_status",
+    "grid_state",
+    "grid_online",
+    "grid_on",
+    "on_grid",
+    "ac_input_status",
   ]);
 
   const gridVoltageV = Number.isFinite(Number(gridVoltageRaw)) ? Math.round(Number(gridVoltageRaw)) : 0;
@@ -394,12 +496,16 @@ async function fetchDeyeTelemetry() {
     ? Math.max(0, Math.min(100, Math.round(Number(socRaw))))
     : 0;
 
-  const gridOnline =
-    gridVoltageV > 50 ||
-    deviceState === 1 ||
-    deviceState === true ||
-    String(deviceState).toLowerCase() === "1" ||
-    String(deviceState).toLowerCase() === "online";
+  let gridOnline = gridVoltageV > 50;
+  if (gridStatusRaw !== null) {
+    const status = String(gridStatusRaw).toLowerCase();
+    gridOnline =
+      status === "1" ||
+      status === "true" ||
+      status === "online" ||
+      status === "connected" ||
+      status === "on";
+  }
 
   return {
     deyeTime: formatTimeFromTimestamp(collectionTime) || getKyivNowParts().hhmm,
@@ -424,7 +530,7 @@ async function fetchDeyeTelemetry() {
   };
 }
 
-async function buildZhytomyrSchedule(kyivNow) {
+async function buildZhytomyrSchedule(kyivNow, baseUrl) {
   const queue = process.env.ZHYTOMYR_QUEUE || "6.1";
   let offIntervals = [
     ["06:00", "10:30"],
@@ -443,8 +549,31 @@ async function buildZhytomyrSchedule(kyivNow) {
 
   if (process.env.ZHYTOMYR_SCHEDULE_URL) {
     try {
-      const res = await fetch(process.env.ZHYTOMYR_SCHEDULE_URL, {
+      const separator = process.env.ZHYTOMYR_SCHEDULE_URL.includes("?") ? "&" : "?";
+      const scheduleUrl = `${process.env.ZHYTOMYR_SCHEDULE_URL}${separator}t=${Date.now()}`;
+      const res = await fetch(scheduleUrl, {
         headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const parsedIntervals = parseScheduleIntervals(data, queue);
+        if (parsedIntervals) {
+          offIntervals = parsedIntervals;
+          memoryCache.lastSchedule = parsedIntervals;
+        }
+      }
+    } catch {
+      if (memoryCache.lastSchedule) {
+        offIntervals = memoryCache.lastSchedule;
+      }
+    }
+  } else if (baseUrl) {
+    try {
+      const scheduleUrl = `${baseUrl}/api/schedule?queue=${encodeURIComponent(queue)}&t=${Date.now()}`;
+      const res = await fetch(scheduleUrl, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
       });
       if (res.ok) {
         const data = await res.json();
@@ -458,19 +587,22 @@ async function buildZhytomyrSchedule(kyivNow) {
         }
       }
     } catch {
-      if (memoryCache.lastSchedule) {
-        offIntervals = memoryCache.lastSchedule;
-      }
+      if (memoryCache.lastSchedule) offIntervals = memoryCache.lastSchedule;
     }
   }
 
   const normalizedOff = offIntervals
-    .map(([startStr, endStr]) => ({
-      startStr,
-      endStr,
-      startMin: Math.max(0, Math.min(1440, parseMinutes(startStr))),
-      endMin: Math.max(0, Math.min(1440, parseMinutes(endStr))),
-    }))
+    .map(([startStr, endStr]) => {
+      const startText = String(startStr).trim();
+      const endText = String(endStr).trim();
+      const startMin = startText === "24:00"
+        ? 1440
+        : Math.max(0, Math.min(1440, parseMinutes(startText)));
+      const endMin = endText === "24:00"
+        ? 1440
+        : Math.max(0, Math.min(1440, parseMinutes(endText)));
+      return { startStr, endStr, startMin, endMin };
+    })
     .filter((i) => i.endMin > i.startMin)
     .sort((a, b) => a.startMin - b.startMin);
 
@@ -555,11 +687,14 @@ export default async function handler(req, res) {
   }
 
   const kyivNow = getKyivNowParts(new Date());
+  const forwardedProto = req.headers?.["x-forwarded-proto"];
+  const protocol = forwardedProto || (req.headers?.host?.includes("localhost") ? "http" : "https");
+  const baseUrl = req.headers?.host ? `${protocol}://${req.headers.host}` : null;
 
   try {
     const [deyeLive, schedule] = await Promise.all([
       fetchDeyeTelemetry().catch((err) => ({ deyeError: err.message, deyeConnected: false })),
-      buildZhytomyrSchedule(kyivNow),
+      buildZhytomyrSchedule(kyivNow, baseUrl),
     ]);
 
     const hasRealDeye = deyeLive && deyeLive.deyeConnected;
@@ -607,7 +742,7 @@ export default async function handler(req, res) {
       battery: { state: "charge", powerW: 0 },
       inverterTempC: "--",
       batteryTempC: "--",
-      schedule: await buildZhytomyrSchedule(kyivNow),
+      schedule: await buildZhytomyrSchedule(kyivNow, baseUrl),
       mode: "error",
       warning: err.message,
     };
