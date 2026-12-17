@@ -63,7 +63,7 @@ function extractIntervals(html, queue) {
   let start = null;
   for (let index = 0; index <= 48; index++) {
     if (index < 48 && outageStates[index] && start === null) start = index;
-    if (index === 48 || (index < 48 && !outageStates[index] && start !== null)) {
+    if (start !== null && (index === 48 || !outageStates[index])) {
       intervals.push([timeFromHalfHour(start), timeFromHalfHour(index)]);
       start = null;
     }
