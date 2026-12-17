@@ -1,0 +1,185 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widgetRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Лугини • 6.1"
+            android:textColor="#F4F7FB"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/gridStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Завантаження…"
+            android:textColor="#6EE7B7"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/refresh"
+            android:layout_width="32dp"
+            android:layout_height="28dp"
+            android:gravity="center"
+            android:text="↻"
+            android:textColor="#59D8C6"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/socLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="БАТАРЕЯ"
+            android:textColor="#8EA7BD"
+            android:textSize="9sp" />
+        <ProgressBar
+            android:id="@+id/socProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="0dp"
+            android:layout_height="6dp"
+            android:layout_marginLeft="8dp"
+            android:layout_marginRight="8dp"
+            android:layout_weight="1"
+            android:max="100"
+            android:progress="0"
+            android:progressBackgroundTint="#263A4D"
+            android:progressTint="#59D8C6" />
+        <TextView
+            android:id="@+id/socValue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="--%"
+            android:textColor="#F4F7FB"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/houseValue"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="⌂ Будинок  — Вт"
+            android:textColor="#F4F7FB"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/gridValue"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="⚡ Мережа  — Вт"
+            android:textColor="#F4F7FB"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/solarValue"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="☀ Генерація  — Вт"
+            android:textColor="#F4F7FB"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/batteryValue"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="🔋 Батарея  —"
+            android:textColor="#F4F7FB"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/temperatures"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:text="Інвертор --°C · АКБ --°C"
+        android:textColor="#9BE7F2"
+        android:textSize="10sp" />
+
+    <TextView
+        android:id="@+id/scheduleStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Графік: —"
+        android:textColor="#8EA7BD"
+        android:textSize="10sp" />
+
+    <LinearLayout
+        android:id="@+id/timeline"
+        android:layout_width="match_parent"
+        android:layout_height="5dp"
+        android:layout_marginTop="3dp"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/hour00" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour01" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour02" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour03" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour04" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour05" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour06" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour07" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour08" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour09" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour10" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour11" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour12" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour13" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour14" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour15" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour16" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour17" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour18" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour19" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour20" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour21" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour22" style="@style/TimelineSegment" />
+        <TextView android:id="@+id/hour23" style="@style/TimelineSegment" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/updatedAt"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:text="Оновлено: —"
+        android:textColor="#8EA7BD"
+        android:textSize="8sp" />
+</LinearLayout>

@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.lughyny.deyewidget'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.lughyny.deyewidget'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
